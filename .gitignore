@@ -1,5 +1,7 @@
 .venv/
 *.pt
 *.onnx
-data/
+data/*
+!data/*.py
+!data/.gitkeep
 __pycache__/
