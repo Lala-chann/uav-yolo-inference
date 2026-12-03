@@ -20,12 +20,7 @@ Date: 1 Dec 2026. Goal: prove the whole chain works once, end to end, before inv
 | Hardware | Intel Core 7 240H, 16 GB RAM, no NVIDIA GPU |
 | Training | Google Colab (GPU), never on this laptop |
 
-Check WSL version: `wsl -l -v` in PowerShell. `VERSION` must be `2`.
-(`-l` = list distros, `-v` = verbose: shows state and version. `docker-desktop` is Docker's internal distro, ignore it.)
-
-**Rule:** keep the repo inside WSL2's own filesystem (`/home/mmmam/uav-detection`), NOT under `/mnt/c/...`.
-Reason: `/mnt/c` is a slow bridge to Windows. It slows C++ builds and can distort latency measurements.
-Open files from Windows via `\\wsl$\Ubuntu\home\mmmam`.
+Firstly I checked WSL version on my laptop: `wsl -l -v` in PowerShell. The result was `VERSION` with `2`.
 
 ---
 
@@ -58,40 +53,10 @@ Open files from Windows via `\\wsl$\Ubuntu\home\mmmam`.
 - `README.md`: problem, method, results, limitations, how to run.
 - `requirements.txt`: pinned package versions for reproducibility.
 
-`.gitignore` content:
-
-```
-.venv/
-*.pt
-*.onnx
-data/*
-!data/*.py
-!data/.gitkeep
-__pycache__/
-```
-
-Why `data/*` and not `data/`: ignoring the whole folder would also ignore the scripts inside it.
-`*.pt` / `*.onnx` are ignored because they are large binaries (share weights via GitHub Releases if needed).
-Git does not track empty folders, so `.gitkeep` files hold them in place.
 
 ---
 
-## 4. Problems I hit and how I fixed them
-
-| Problem | Cause | Fix |
-|---|---|---|
-| `Invalid operation intall` | Typo (`install`) and missing `sudo` on the second command after `&&` | `sudo apt update && sudo apt install -y ...` |
-| Git author showed a hostname-based identity | `git config --global user.name/user.email` was never set correctly (name held the email, email was empty) | Set both properly, then `git commit --amend --reset-author --no-edit` before pushing |
-| Email typo in commit (`mamd` instead of `mmad`) | Typed it wrong | Compare against GitHub -> Settings -> Emails. A wrong email means commits do not link to my profile |
-| `-bash: !data/: event not found` | `!` triggers bash history expansion, even inside double quotes | Use single quotes or a heredoc with `'EOF'` |
-| `git push`: "Password authentication is not supported" | GitHub rejects account passwords for Git. Needs a token or GitHub CLI. Also I once typed the token into the Username field | Fixed the authentication (record which method: ______). Never paste a token into chat, README, or code |
-| `NO_SUCHFILE models/best.onnx` | Ran the script from inside `export/`, so the relative path pointed to `export/models/` | Always run from the project root: `cd ~/uav-detection && python export/check_onnx.py`. Better: build paths from `Path(__file__).resolve().parent.parent` |
-| VS Code yellow squiggles under imports | VS Code used the global Python, not `.venv` | Ctrl+Shift+P -> Python: Select Interpreter -> `.venv`. Cosmetic only, the terminal with `(.venv)` was fine |
-| Typo in a path: `model/` vs `models/` | Missing `s` | Check `ls` before blaming the code |
-
----
-
-## 5. What `check_onnx.py` does, and why (the part to remember)
+## 4. What `check_onnx.py` does, and why (the part to remember)
 
 ```
 InferenceSession -> read image -> resize -> BGR->RGB -> float32 -> /255 -> transpose -> expand_dims -> run -> print shape
@@ -110,77 +75,4 @@ InferenceSession -> read image -> resize -> BGR->RGB -> float32 -> /255 -> trans
 - `84` = 4 box values (`cx, cy, w, h`, in 640x640 pixel space) + 80 class scores (COCO). YOLOv8 has no separate objectness score.
 - `8400` = number of candidate predictions
 
-This is NOT a list of detections yet. Most candidates are junk and many are duplicates of the same object. Turning them into detections needs a score threshold and NMS (Step 2).
-
-With VisDrone (10 classes) the shape will become `(1, 14, N)`. Never hard-code `84`.
-
----
-
-## 6. Where the math is
-
-- **My code:** elementary operations only. Bilinear interpolation (resize), linear scaling `y = x/255`, index permutation (transpose).
-- **Inside the model:** convolution (a filter sliding over the image doing multiply-and-add, a special case of matrix multiplication), SiLU activation (the non-linearity), detection head over three scales.
-- **After the model (Step 2):** sigmoid (raw score to 0-1), IoU (intersection area / union area), NMS.
-- **Quantization (Step 3):** linear mapping FP32 -> INT8, `q = round(x/s) + z`.
-- **Calculus (derivatives, gradients)** was used only during training (backpropagation, gradient descent). Inference is just a forward pass with frozen weights, so it is linear algebra, not calculus.
-
----
-
-## 7. What this step proves and what it does NOT prove
-
-**Proves:**
-- Colab training works, the weights transfer to WSL2, and ONNX export works.
-- ONNX Runtime loads the model and accepts my preprocessing format.
-- OpenVINO imports without errors.
-- The repo is on GitHub.
-
-**Does NOT prove (important):**
-- That the boxes are correct. The output shape would be `(1, 84, 8400)` even if preprocessing were wrong (e.g. no `/255`). Only the values would be garbage.
-- Anything about accuracy. The model was trained on `coco8` for 1 epoch, so it is effectively the pretrained COCO model.
-- OpenVINO inference itself (only the import was tested).
-
-**Sanity test for Step 2:** on `bus.jpg`, after threshold + NMS, the model should find the bus and several people. If it does not, preprocessing is wrong.
-
----
-
-## 8. Open risks and decisions for the next steps
-
-1. **Resize vs letterbox.** I used a plain `cv2.resize` (stretches the image). Ultralytics uses letterbox (keeps aspect ratio, pads with gray). It does not matter for the shape check, but it will change box coordinates and mAP. Python and C++ preprocessing must be identical in Step 3.
-2. **`imgsz=640` may be too small for VisDrone.** Objects are tiny (distant people, bikes). Higher resolution (960/1280) may improve mAP but costs latency. Measure it in Step 1 and Step 2; this is exactly the accuracy-vs-latency trade-off the project is about.
-3. **VisDrone license.** The attribution (BY) requirement came from a Google search. Verify it on the official dataset page before using the data. Attribute VisDrone (Tianjin University) in the README.
-4. **Ultralytics license is AGPL-3.0.** Fine for portfolio/education, restrictive for commercial use. Mention it in README limitations.
-5. **Python 3.14 is very new.** It worked so far, but if a package fails later (OpenVINO tools, C++ bindings), a Python 3.12 venv is the fallback.
-6. **OpenVINO runs on CPU only in this setup.** No Intel iGPU/NPU acceleration is assumed under WSL2.
-7. **Colab can disconnect and wipe files.** Download `best.pt` immediately after training and keep notebooks in the repo.
-
----
-
-## 9. Quick command cheat sheet
-
-```bash
-# every session
-cd ~/uav-detection
-source .venv/bin/activate          # prompt must show (.venv)
-
-# run scripts from the project root, never from inside export/
-python export/check_onnx.py
-
-# export a trained model
-yolo export model=models/best.pt format=onnx
-
-# git
-git status
-git add <files>
-git commit -m "message"
-git push
-git log --format='%an <%ae>'       # check author identity on all commits
-```
-
----
-
-## 10. Step 0 decision log
-
-- **Decided:** repo lives in WSL2's filesystem; models stay out of git; CPU-only benchmarking.
-- **Measured:** nothing quantitative yet, only that the chain runs and the output shape is `(1, 84, 8400)`.
-- **Changed from the original plan:** added a `check_onnx.py` chain test (the plan only said "train 1 epoch"), and moved the OpenVINO import check into Step 0.
-- **Next:** Step 1. Verify the VisDrone license, prepare a subset, convert to YOLO format, fine-tune, measure mAP, and analyse errors on the worst classes. Keep a 1-2 week buffer for exams.
+This is NOT a list of detections yet.
