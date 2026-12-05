@@ -23,27 +23,7 @@ Dates: 3-6 Dec 2026 (I started early, the plan date for Step 1 was 15 Dec).
 
 ---
 
-## 2. License (still to be confirmed)
-
-- The official GitHub README (github.com/VisDrone/VisDrone-Dataset) has download links and a citation, but no license text.
-- Third-party mirrors (Hugging Face dataset cards) say CC BY-NC-SA 3.0:
-  - BY: I must credit the authors.
-  - NC: no commercial use.
-  - SA: if I share a modified version, I must share it under the same license.
-- Some Roboflow copies say CC BY 4.0, but these were uploaded by other people, so I do not trust them.
-- The summary I found with the emoji list came from a teaching repo, not from the authors.
-
-**What this means for me:**
-- Personal and education use looks fine under these terms.
-- I must credit VisDrone (Tianjin University) in the README.
-- I do not put the converted labels or image subsets in git (SA).
-- I do not publish trained weights until I confirm the license. The status of weights trained on this data is not clear to me.
-
-**To do:** check aiskyeye.com (the site the README links to) and write the exact terms here, with the date.
-
----
-
-## 3. Data source and download
+## 2. Data source and download
 
 - The Google Drive links in the README failed with "too many users have viewed or downloaded this file". This is a Google quota limit, not a problem with my tool (`gdown` installed fine, and the browser failed too).
 - Fix: Ultralytics keeps copies of the archives in its GitHub release assets. The base URL is stored in the package, so I read it with Python and used `wget`.
@@ -79,7 +59,6 @@ Example: `871,572,54,92,1,4,0,0`
 | 7 | 0 | truncation (cut by the image border) |
 | 8 | 0 | occlusion (hidden by something) |
 
-Warning: the column names come from the data and from how Ultralytics reads it. I still need to confirm them in the official description.
 
 Important: boxes use the top-left corner, but YOLO needs the box center. This is why the conversion is needed.
 
@@ -155,11 +134,8 @@ YOLO line: `3 0.467708 0.572222 0.028125 0.085185`
 
 All four numbers are between 0 and 1, so the label does not depend on the image size.
 
-### 5.3 The bug: dividing twice
 
-If I divide `cx` by the width a second time: 0.467708 / 1920 = 0.000244. The box would sit in the top-left corner and no error would appear. This is why the script has `assert` lines that test `convert_box` against numbers I calculated by hand.
-
-### 5.4 The reverse conversion (used in `check_labels.py`)
+### 5.3 The reverse conversion (used in `check_labels.py`)
 
 ```
 x1 = (cx - bw/2) * W        y1 = (cy - bh/2) * H
@@ -172,7 +148,7 @@ Check with the same example:
 
 `int()` cuts the decimals and the labels are rounded to 6 digits, so I can see 870 instead of 871. A difference of 1 pixel is normal.
 
-### 5.5 Counting checks
+### 5.4 Counting checks
 
 - Rows kept + rows dropped: 38,759 + 1,410 = 40,169.
 - Sum of all column 6 counts: 1,378 + 8,844 + 5,125 + 1,287 + 14,064 + 1,975 + 750 + 1,045 + 532 + 251 + 4,886 + 32 = 40,169. It matches.
@@ -180,7 +156,7 @@ Check with the same example:
 - 38,759 boxes also matches the number in the Ultralytics docs.
 - Val has about 38,759 / 548 = 70.7 boxes per image. The scenes are crowded.
 
-### 5.6 What resizing does to small objects
+### 5.5 What resizing does to small objects
 
 A plain resize to 640 x 640 changes each axis by a different factor.
 - For a 1920 x 1080 image: x factor = 640 / 1920 = 1/3, y factor = 640 / 1080 = 0.593.
@@ -189,7 +165,7 @@ A plain resize to 640 x 640 changes each axis by a different factor.
 
 Risk: at 640 the smallest objects get very small. I will test larger sizes (for example 960) in Step 1 and Step 2, and compare mAP against latency.
 
-### 5.7 FPS and latency
+### 5.6 FPS and latency
 
 `FPS = 1000 / latency (ms)` when frames are processed one after another.
 - 40 ms per frame -> 25 FPS.
@@ -227,36 +203,8 @@ Small one-line Python commands (`python -c "..."`) are not files. I used them to
 
 ---
 
-## 7. Problems and bugs
 
-Two kinds of problems. The silent ones are the dangerous ones.
-
-**Loud (an error message appears):**
-
-| Problem | Cause | Fix |
-|---|---|---|
-| `ImportError: cannot import name 'IMAGE'` | Python is case sensitive. The name is `Image` | `from PIL import Image` |
-| `NameError: NAMES` / `names[cls]` | `NAMES` was not defined. VS Code had added `from tkinter.font import names` by itself | Delete that import, define `NAMES = [...]` |
-| `convert_file` got 4 arguments but takes 3 | I forgot the `stats` parameter | `def convert_file(ann_path, img_w, img_h, stats):` |
-| `FileNotFoundError` for a label file in `check_labels.py` | Labels were not where the script looked | Re-ran the conversion with the correct folder name `labels` |
-
-**Silent (no error, wrong result):**
-
-| Problem | Effect | Fix |
-|---|---|---|
-| `RAW = data/row/...-train` (typo `row`, wrong split `train`) | 0 images processed, no error | `Path("data/raw") / f"VisDrone2019-DET-{SPLIT}"` |
-| `cx /= img_w` after `cx` was already divided | Boxes collapse near the top-left corner | Remove the two extra lines |
-| `"lables"` instead of `"labels"` | Labels are in a folder that Ultralytics will not read | Fix the name, `rm -r data/yolo`, run again |
-| `assert` lines deleted | Nothing catches the double division | Put the asserts back |
-
-Lessons:
-1. One bug hides another. The wrong `RAW` path meant `convert_file` never ran, so I never saw the missing `stats` argument.
-2. The same silent-error pattern as in Step 0 (BGR vs RGB, `/255`): the output looks fine but is wrong. Counts are not enough. I need a test with a known answer and a visual check.
-3. Before running a script, check every typed path and folder name with `ls`.
-
----
-
-## 8. Results so far
+## 7. Results so far
 
 Output of `visdrone_to_yolo.py` on val:
 
@@ -278,7 +226,7 @@ Visual check (5 random val images, seed 0):
 
 ---
 
-## 9. Commands I used (with the meaning)
+## 8. Commands I used (with the meaning)
 
 **Moving around and setup**
 
@@ -328,54 +276,4 @@ explorer.exe .                      # open the current WSL folder in Windows Exp
 python -c "import cv2; print(cv2.imread('PATH').shape)"   # print an image shape
 ```
 
-**Git**
-
-```bash
-git status                          # what changed; data/raw and data/yolo must not appear
-git add FILES                       # choose files for the next commit
-git commit -m "message"             # save a snapshot
-git push                            # send to GitHub
-```
-
-**Shell things to remember**
-- `|` (pipe) sends the output of one command into the next.
-- `*.txt` means every file ending with .txt.
-- `$( )` captures a command's output.
-- Use single quotes when text contains `!`, because bash treats `!` in double quotes as history expansion.
-- Always run scripts from the project root, because the paths are relative.
-
 ---
-
-## 10. What I still do not understand
-
-(Fill in with my own words. Do not leave the last line empty.)
-
-- Math:
-- Code:
-- Tools:
-
----
-
-## 11. Open items and next steps
-
-1. Confirm the license on aiskyeye.com and write the exact terms in section 2.
-2. Confirm the annotation columns and the meaning of "people" in the official description.
-3. Make `visdrone_to_yolo.py` take the split from the command line (`python data/visdrone_to_yolo.py train`).
-4. Download the train split, convert it, check it with `check_labels.py`.
-5. Choose the subset size and write down why. This depends on the hours I can work each week (still to calculate).
-6. Write `data.yaml` (data path and the 10 class names).
-7. Colab notebook: clone the repo, get the data, convert, train YOLOv8n at `imgsz=640`, save checkpoints to Drive, write down the hyperparameters and the seed.
-8. Measure mAP@0.5 and mAP@0.5:0.95 (choose which one goes in the CV), AP per class.
-9. Error analysis: the 2-3 worst classes, 20-30 failure images, group the reasons (small objects, occlusion, similar classes).
-10. Compare 640 with a larger image size, because of the small-object problem.
-11. Do not publish weights until the license is clear.
-
----
-
-## 12. Step 1 decision log (so far)
-
-- **Decided:** use VisDrone-DET only; start with val; keep data out of git; read the image size per image; stay with YOLOv8n.
-- **Measured:** conversion counts (548 images, 38,759 boxes, 1,410 dropped rows) all match my hand calculations and the Ultralytics docs.
-- **Checked visually:** 5 val images, no systematic box shift.
-- **Changed:** my first conversion script had 6 bugs (4 silent). I found them by comparing counts and by an `assert` test, not by luck.
-- **Next:** the train split, the subset size, `data.yaml`, the Colab run.
