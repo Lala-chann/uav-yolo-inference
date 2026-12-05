@@ -55,7 +55,7 @@ def main():
     img_dir = RAW / "images"
     ann_dir = RAW / "annotations"
     out_img = OUT / "images" / SPLIT
-    out_lbl = OUT / "lables" / SPLIT
+    out_lbl = OUT / "labels" / SPLIT
     out_img.mkdir(parents=True, exist_ok=True)
     out_lbl.mkdir(parents=True, exist_ok=True)
 
