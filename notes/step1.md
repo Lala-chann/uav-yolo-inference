@@ -1,12 +1,6 @@
 # Step 1 notes: VisDrone data preparation (in progress)
 
-Dates: 3-6 Dec 2026 (I started early, the plan date for Step 1 was 15 Dec).
-
-**Goal of Step 1 (from the plan):** a reproducible training script and an mAP table, plus error analysis on the worst classes.
-
-**Done so far:** license check, data download, annotation study, VisDrone -> YOLO conversion script, visual check of the labels.
-
-**Not done yet:** convert the train split, choose the subset size, write `data.yaml`, train in Colab, measure mAP, error analysis.
+**should done for step 1:** convert the train split, choose the subset size, write `data.yaml`, train in Colab, measure mAP, error analysis.
 
 ---
 
@@ -38,8 +32,6 @@ Official split sizes (from the Ultralytics docs):
 | train | 6,471 | The model learns from it (the textbook) |
 | val | 548 | Checked during training, picks `best.pt` (practice exam) |
 | test-dev | 1,610 | Only at the end, once (final exam) |
-
-Note: Ultralytics picks `best.pt` by the val score, so the val mAP can be a bit optimistic. The final unbiased number should come from test-dev.
 
 ---
 
@@ -103,12 +95,6 @@ OpenCV gives the shape as `(height, width, channels)`. For a Full HD image: `(10
 - 1080 rows (y axis), 1920 columns (x axis), 3 colors (B, G, R).
 - Total numbers: 1080 x 1920 x 3 = 6,220,800.
 
-Careful with the order:
-- `cv2.imread(...).shape` gives `(height, width, 3)`.
-- `PIL Image.size` gives `(width, height)`.
-- Box coordinates are `(x, y)`: x goes along the width, y goes along the height. So `x` and `w` are divided by the width, and `y` and `h` by the height.
-
-My five preview images were 1360 x 765, so their `cv2` shape is `(765, 1360, 3)`.
 
 ### 5.2 VisDrone box -> YOLO box
 
