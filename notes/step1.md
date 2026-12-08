@@ -19,7 +19,7 @@ Dates: 3-6 Dec 2026 (I started early, the plan date for Step 1 was 15 Dec).
 | Keep raw and converted data under `data/` (ignored by git) | Only scripts go to git. I never publish the data or the converted labels |
 | Keep `raw/` and `yolo/` separate | If the script has a bug, I delete `yolo/` and run again. The original is never touched |
 | Read the image size from every image | Image sizes differ (1920x1080 and 1360x765 both appear). A hard-coded size would shift all boxes |
-| Stay with YOLOv8n | It matches Step 0 and the plan. The Ultralytics docs now use a newer model in examples, but changing the model now would make my Step 0 check useless |
+
 
 ---
 

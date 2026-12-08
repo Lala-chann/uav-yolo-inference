@@ -2,9 +2,15 @@ from pathlib import Path
 from PIL import Image
 from collections import Counter
 import shutil
+import argparse
 
-SPLIT = "val"
+parser = argparse.ArgumentParser()
+parser.add_argument("split", default="val", choices=["train", "val"])
+args = parser.parse_args()
+
+SPLIT = args.split
 RAW = Path("data/raw") / f"VisDrone2019-DET-{SPLIT}"
+
 OUT = Path("data/yolo/VisDrone")
 NAMES = ["pedestrian", "people", "bicycle", "car", "van",
          "truck", "tricycle", "awning-tricycle", "bus", "motor"]

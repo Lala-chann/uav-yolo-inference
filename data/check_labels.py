@@ -1,10 +1,16 @@
 from pathlib import Path
 import random
 import cv2
+import argparse
+
+parser = argparse.ArgumentParser()
+parser.add_argument("split", default="val", choices=["train", "val"])
+args = parser.parse_args()
+
 
 ROOT = Path("data/yolo/VisDrone")
-SPLIT = "val"
-OUT = ROOT / "preview"
+SPLIT = args.split
+OUT = ROOT / "preview" / SPLIT
 OUT.mkdir(parents=True, exist_ok=True)
 
 NAMES = ["pedestrian", "people", "bicycle", "car", "van", "truck", "tricycle", "awning-tricycle", "bus", "motor"]
