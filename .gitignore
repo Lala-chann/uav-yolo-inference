@@ -7,3 +7,4 @@ data/*
 __pycache__/
 training/train_subset_*.txt
 training/data_subset.yaml
+*:Zone.Identifier
